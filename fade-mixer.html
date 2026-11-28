@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fade Mixer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<style>
+:root{
+  --bg:#d8dde2; --strip:#f3f5f7; --line:#b7bfc7; --ink:#1b2128; --mute:#5b6671;
+  --accent:#2548c9; --accent-soft:#cfd9f7; --list:#fff; --meter-off:#2b3138;
+  --ok:#1f9d3a; --warn:#c9741a; --stop:#7a838c;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#14181c; --strip:#1e242a; --line:#38414a; --ink:#e7ebef; --mute:#97a2ad;
+    --accent:#7d9bff; --accent-soft:#2a3a6e; --list:#161b20; --meter-off:#2b3138;
+    --ok:#4cd36b; --warn:#f0a050; --stop:#8b95a0; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14181c; --strip:#1e242a; --line:#38414a; --ink:#e7ebef; --mute:#97a2ad;
+  --accent:#7d9bff; --accent-soft:#2a3a6e; --list:#161b20; --meter-off:#2b3138;
+  --ok:#4cd36b; --warn:#f0a050; --stop:#8b95a0; color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Archivo",system-ui,sans-serif;min-height:100vh}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 20px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5}
+.bar h1{font-size:22px;font-weight:800;margin:0;letter-spacing:-.01em;margin-right:auto}
+button,.btn{font:inherit;color:var(--ink);background:var(--strip);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover{background:var(--accent-soft)}
+button:focus-visible,input:focus-visible,.list:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px;padding:6px 20px 40px;align-items:start}
+.strip{background:var(--strip);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.strip header{display:flex;align-items:center;gap:8px}
+.title{margin:0;font-size:16px;font-weight:800;flex:1;cursor:text;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.x{padding:2px 9px;line-height:1.2}
+.song{color:var(--mute);font-size:13px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:1.4em}
+.status{font-weight:600;font-size:13px;margin:6px 0 2px;color:var(--stop)}
+.status.play{color:var(--ok)} .status.pause{color:var(--warn)}
+.transport{display:flex;gap:6px;align-items:center;margin:8px 0}
+.ib{width:38px;height:32px;padding:0;display:grid;place-items:center}
+.ib svg{width:18px;height:18px;fill:currentColor}
+.fade{margin-left:auto;min-width:92px}
+input[type=range]{width:100%;accent-color:var(--accent);margin:6px 0}
+.row{display:flex;justify-content:space-between;align-items:center;position:relative}
+.pct{font-weight:600;font-variant-numeric:tabular-nums}
+.menu{position:absolute;right:0;top:100%;z-index:20;background:var(--strip);border:1px solid var(--line);border-radius:8px;min-width:230px;padding:6px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.menu[hidden]{display:none}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 8px;border-radius:4px}
+.menu button:hover{background:var(--accent-soft)}
+.menu label{display:flex;gap:8px;align-items:center;padding:5px 8px;cursor:pointer}
+.menu hr{border:0;border-top:1px solid var(--line);margin:5px 0}
+.menu .cap{color:var(--mute);font-size:12px;padding:3px 8px}
+.meter{display:grid;grid-template-columns:repeat(24,1fr);gap:2px;background:#20262c;padding:3px;border-radius:4px;margin:8px 0}
+.meter i{height:10px;background:var(--meter-off);display:block}
+.search{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.search input{flex:1;min-width:0;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--list);color:var(--ink)}
+.list{list-style:none;margin:0;padding:0;height:130px;overflow:auto;background:var(--list);border:1px solid var(--line);border-radius:6px;cursor:default}
+.list li{padding:4px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.list li.sel{background:var(--accent-soft)}
+.list li.cur{font-weight:600}
+.list .empty{color:var(--mute);padding:10px;white-space:normal}
+.grip{height:12px;cursor:ns-resize;display:grid;place-items:center;touch-action:none}
+.grip::before{content:"";width:30px;height:5px;border-top:1px solid var(--mute);border-bottom:1px solid var(--mute)}
+.logo{display:flex;justify-content:center;padding:24px 20px 40px}
+.logo span{font-size:44px;font-weight:800;letter-spacing:.02em;color:var(--ink)}
+.logo b{color:var(--accent);font-weight:800}
+.info-btn{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:44px;height:44px;border-radius:50%;padding:0;font-size:20px;font-weight:800;background:var(--accent);color:var(--bg);border:0;z-index:30}
+.info-btn:hover{background:var(--accent);filter:brightness(1.15)}
+.info-panel{position:fixed;right:20px;bottom:calc(76px + env(safe-area-inset-bottom,0px));width:min(320px,calc(100vw - 40px));background:var(--strip);border:1px solid var(--line);border-radius:10px;padding:14px;z-index:30;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.info-panel[hidden]{display:none}
+.info-panel p{margin:0;font-size:14px}
+.master{display:flex;align-items:center;gap:8px;font-size:14px}
+.master input{width:120px;margin:0}
+.master span{min-width:3.2em;font-variant-numeric:tabular-nums}
+.xrows{display:flex;flex-wrap:wrap;gap:8px 20px;padding:0 20px 8px}
+.xfade{display:flex;align-items:center;gap:6px}
+.xfade select{font:inherit;padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--strip);color:var(--ink);max-width:120px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>Fade Mixer</h1>
+  <label class="master">Hoofdvolume <input type="range" id="master" min="0" max="100" value="100"><span id="masterpct">100%</span></label>
+  <button id="fadeall">Alles fade out</button>
+  <button id="addx">+ Crossfade</button>
+  <div class="row" id="addwrap">
+    <button id="addbtn">+ Track toevoegen ▾</button>
+    <div class="menu" id="addmenu" hidden>
+      <button data-k="normal">Track toevoegen</button>
+      <button data-k="search">Track met zoekveld toevoegen</button>
+    </div>
+  </div>
+</div>
+<div class="xrows" id="xrows"></div>
+<main class="grid" id="grid"></main>
+<button class="info-btn" id="infobtn" aria-label="Informatie" aria-expanded="false">i</button>
+<div class="info-panel" id="infopanel" hidden>
+  <p>Kies bij “Opties” eigen muziekbestanden van je computer. Er wordt niets geüpload; alles blijft in je browser. Klik op de volumeschuif en gebruik de pijltjestoetsen: links/rechts 1%, omhoog/omlaag 5%. Dubbelklik op de titel om de track te hernoemen. Je afspeellijsten en instellingen blijven bewaard in deze browser.</p>
+</div>
+<footer class="logo"><span aria-label="animo">an<b>i</b>mo</span></footer>
+
+<script>
+const MAX = 8, FADE_MS = 1000, SEG = 24, FLOOR_DB = 50;
+const ICONS = {
+  prev:'<svg viewBox="0 0 18 18"><rect x="2" y="3" width="2" height="12"/><path d="M15 3v12L5 9z"/></svg>',
+  next:'<svg viewBox="0 0 18 18"><path d="M3 3v12l10-6z"/><rect x="14" y="3" width="2" height="12"/></svg>',
+  play:'<svg viewBox="0 0 18 18"><path d="M4 2v14l12-7z"/></svg>',
+  pause:'<svg viewBox="0 0 18 18"><rect x="3" y="2" width="4" height="14"/><rect x="11" y="2" width="4" height="14"/></svg>'
+};
+let ctx = null, master = null, masterLevel = 100;
+const tracks = [];
+const grid = document.getElementById('grid');
+
+function getCtx(){
+  if(!ctx){
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = masterLevel / 100; master.connect(ctx.destination);
+  }
+  if(ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+const isAudio = f => /\.(mp3|wav|ogg|flac|m4a|aac)$/i.test(f.name) || f.type.startsWith('audio/');
+
+class Track {
+  constructor(searchable){
+    this.searchable = searchable;
+    this.number = 1; this.custom = null;
+    this.playlist = []; this.view = [];
+    this.cur = -1; this.sel = -1;
+    this.active = false; this.autoPaused = false; this.muted = false;
+    this.level = 50; this.saved = 50; this.fadeJob = null;
+    this.loop = true; this.shuffle = false; this.stopAfter = false; this.mode = 'pause';
+    this.bag = null; this.history = []; this.meterVal = 0;
+    this.audio = new Audio();
+    this.audio.preload = 'auto';
+    this.audio.addEventListener('ended', () => this.ended());
+    this.audioReady = false;
+    this.build();
+  }
+  initAudio(){
+    if(this.audioReady) return;
+    const c = getCtx();
+    this.src = c.createMediaElementSource(this.audio);
+    this.gain = c.createGain();
+    this.an = c.createAnalyser(); this.an.fftSize = 1024;
+    this.buf = new Float32Array(this.an.fftSize);
+    this.src.connect(this.gain); this.gain.connect(this.an); this.an.connect(master);
+    this.audioReady = true; this.applyVolume();
+  }
+  build(){
+    const el = this.el = document.createElement('section');
+    el.className = 'strip';
+    el.innerHTML = `
+      <header><h2 class="title" title="Dubbelklik om te hernoemen"></h2><button class="x" aria-label="Track verwijderen">×</button></header>
+      <div class="song"></div>
+      <div class="status"></div>
+      <div class="transport">
+        <button class="ib prev" aria-label="Vorige">${ICONS.prev}</button>
+        <button class="ib pp" aria-label="Afspelen of pauzeren">${ICONS.play}</button>
+        <button class="ib next" aria-label="Volgende">${ICONS.next}</button>
+        <button class="fade">Fade out</button>
+      </div>
+      <input type="range" min="0" max="100" step="1" value="50" aria-label="Volume">
+      <div class="row">
+        <span class="pct">50%</span>
+        <button class="optbtn">Opties ▾</button>
+        <div class="menu" hidden>
+          <button data-a="rename">Track hernoemen…</button>
+          <hr>
+          <button data-a="songs">Nummers toevoegen…</button>
+          <button data-a="folder">Map toevoegen…</button>
+          <button data-a="remove">Geselecteerd nummer verwijderen</button>
+          <button data-a="up">Nummer omhoog</button>
+          <button data-a="down">Nummer omlaag</button>
+          <hr>
+          <label><input type="checkbox" data-o="loop" checked> Afspeellijst herhalen</label>
+          <label><input type="checkbox" data-o="shuffle"> Willekeurige volgorde</label>
+          <label><input type="checkbox" data-o="stopAfter"> Stop na elk nummer</label>
+          <hr>
+          <div class="cap">Bij uitfaden:</div>
+          <label><input type="radio" name="m" data-o="mode" value="pause" checked> Pauzeren bij 0%</label>
+          <label><input type="radio" name="m" data-o="mode" value="keep"> Blijven spelen</label>
+        </div>
+      </div>
+      <div class="meter">${'<i></i>'.repeat(SEG)}</div>
+      ${this.searchable ? '<div class="search"><label>Zoek:</label><input type="search" placeholder="Deel van een naam"></div>' : ''}
+      <ul class="list" tabindex="0" role="listbox" aria-label="Afspeellijst"></ul>
+      <div class="grip" aria-label="Sleep om de lijst hoger of lager te maken"></div>
+      <input type="file" accept="audio/*" multiple hidden class="fsongs">
+      <input type="file" webkitdirectory multiple hidden class="ffolder">`;
+    const q = s => el.querySelector(s);
+    this.titleEl = q('.title'); this.songEl = q('.song'); this.statusEl = q('.status');
+    this.ppBtn = q('.pp'); this.fadeBtn = q('.fade'); this.slider = q('input[type=range]');
+    this.pct = q('.pct'); this.menu = q('.menu'); this.listEl = q('.list');
+    this.segs = [...el.querySelectorAll('.meter i')];
+    this.searchEl = q('.search input');
+
+    q('.x').onclick = () => this.remove();
+    q('.prev').onclick = () => this.prevSong();
+    q('.next').onclick = () => this.nextSong();
+    this.ppBtn.onclick = () => this.togglePause();
+    this.fadeBtn.onclick = () => this.toggleFade();
+    this.titleEl.ondblclick = () => this.rename();
+
+    this.slider.addEventListener('input', () => { this.level = +this.slider.value; this.userChanged(); });
+    this.slider.addEventListener('keydown', e => {
+      const d = {ArrowLeft:-1, ArrowRight:1, ArrowDown:-5, ArrowUp:5}[e.key];
+      if(d === undefined) return;
+      e.preventDefault();
+      this.setLevel(Math.max(0, Math.min(100, this.level + d))); this.userChanged();
+    });
+
+    q('.optbtn').onclick = e => { e.stopPropagation(); closeMenus(this.menu); this.menu.hidden = !this.menu.hidden; };
+    this.menu.onclick = e => e.stopPropagation();
+    this.menu.querySelectorAll('button').forEach(b => b.onclick = () => { this.menu.hidden = true; this.action(b.dataset.a); });
+    this.menu.querySelectorAll('[data-o]').forEach(i => i.onchange = () => {
+      const k = i.dataset.o;
+      if(k === 'mode'){ this.mode = i.value; scheduleSave(); return; }
+      this[k] = i.checked;
+      if(k === 'shuffle') this.bag = null;
+      scheduleSave();
+    });
+    this.listEl.addEventListener('contextmenu', e => { e.preventDefault(); closeMenus(this.menu); this.menu.hidden = false; });
+
+    const fs = q('.fsongs'), ff = q('.ffolder');
+    this.fileSongs = fs; this.fileFolder = ff;
+    fs.onchange = () => { this.addFiles([...fs.files]); fs.value = ''; };
+    ff.onchange = () => {
+      const files = [...ff.files].filter(isAudio).sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+      if(!files.length) alert('Die map bevat geen mp3-, wav-, ogg- of flac-bestanden.');
+      else this.addFiles(files);
+      ff.value = '';
+    };
+
+    if(this.searchEl){
+      this.searchEl.addEventListener('input', () => this.refreshList());
+      this.searchEl.addEventListener('keydown', e => {
+        if(e.key === 'Enter'){ e.preventDefault(); this.playSelected(); }
+        else if(e.key === 'Escape'){ this.searchEl.value = ''; this.refreshList(); }
+        else if(e.key === 'ArrowDown'){ e.preventDefault(); this.moveSel(1); }
+        else if(e.key === 'ArrowUp'){ e.preventDefault(); this.moveSel(-1); }
+      });
+    }
+    this.listEl.addEventListener('keydown', e => {
+      if(e.key === 'Enter') this.playSelected();
+      else if(e.key === 'ArrowDown'){ e.preventDefault(); this.moveSel(1); }
+      else if(e.key === 'ArrowUp'){ e.preventDefault(); this.moveSel(-1); }
+    });
+
+    const grip = q('.grip');
+    grip.addEventListener('pointerdown', e => {
+      grip.setPointerCapture(e.pointerId);
+      const y0 = e.clientY, h0 = this.listEl.offsetHeight;
+      const mv = ev => { this.listEl.style.height = Math.max(78, Math.min(1040, h0 + ev.clientY - y0)) + 'px'; };
+      const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); };
+      grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up);
+    });
+
+    this.updateTitle(); this.refreshList(); this.updateButtons();
+  }
+
+  action(a){
+    ({ rename:()=>this.rename(), songs:()=>this.fileSongs.click(), folder:()=>this.fileFolder.click(),
+       remove:()=>this.removeSelected(), up:()=>this.move(-1), down:()=>this.move(1) })[a]();
+  }
+
+  restore(d){
+    this.custom = d.custom || null;
+    this.loop = d.loop !== false; this.shuffle = !!d.shuffle; this.stopAfter = !!d.stopAfter; this.mode = d.mode || 'pause';
+    this.menu.querySelectorAll('[data-o]').forEach(i => {
+      const k = i.dataset.o;
+      i.checked = k === 'mode' ? i.value === this.mode : this[k];
+    });
+    this.level = this.saved = (typeof d.level === 'number' ? d.level : 50);
+    this.slider.value = this.level; this.applyVolume();
+    (d.files || []).forEach(f => this.playlist.push({name: f.name, url: URL.createObjectURL(f.blob), blob: f.blob}));
+    this.updateTitle(); this.refreshList();
+  }
+  serialize(){
+    return {searchable: this.searchable, custom: this.custom, level: this.muted ? this.saved : this.level,
+      loop: this.loop, shuffle: this.shuffle, stopAfter: this.stopAfter, mode: this.mode,
+      files: this.playlist.map(p => ({name: p.name, blob: p.blob}))};
+  }
+
+  // titel
+  updateTitle(){ this.titleEl.textContent = this.custom || `Track ${this.number}${this.searchable ? ' (zoeken)' : ''}`; }
+  rename(){
+    const n = prompt('Naam van de track (leeg = standaardnaam):', this.custom || `Track ${this.number}`);
+    if(n === null) return;
+    this.custom = n.trim() || null; this.updateTitle(); refreshSelects(); scheduleSave();
+  }
+  remove(){
+    this.cancelFade(); this.audio.pause(); this.audio.removeAttribute('src');
+    this.playlist.forEach(p => URL.revokeObjectURL(p.url));
+    tracks.splice(tracks.indexOf(this), 1); this.el.remove(); relayout(); scheduleSave();
+  }
+
+  // volume
+  setLevel(v){ this.level = v; this.slider.value = v; this.applyVolume(); }
+  applyVolume(){
+    this.pct.textContent = Math.round(this.level) + '%';
+    if(!restoring) scheduleSave();
+    if(this.audioReady) this.gain.gain.value = Math.max(0, Math.min(1, this.level / 100));
+    else this.audio.volume = Math.max(0, Math.min(1, this.level / 100));
+  }
+  userChanged(){
+    this.cancelFade(); this.applyVolume();
+    if(this.level > 0){
+      this.saved = this.level; this.muted = false; this.fadeBtn.textContent = 'Fade out';
+      if(this.autoPaused){ this.autoPaused = false; this.resume(); }
+    }
+  }
+
+  // afspeellijst
+  refreshList(){
+    const terms = this.searchEl ? this.searchEl.value.toLowerCase().split(/\s+/).filter(Boolean) : [];
+    this.view = this.playlist.map((p, i) => i).filter(i => terms.every(t => this.playlist[i].name.toLowerCase().includes(t)));
+    this.listEl.innerHTML = '';
+    if(!this.view.length){
+      const li = document.createElement('li'); li.className = 'empty';
+      li.textContent = this.playlist.length ? 'Geen nummers gevonden.' : 'Lege afspeellijst. Voeg nummers toe via Opties.';
+      this.listEl.append(li); return;
+    }
+    for(const i of this.view){
+      const li = document.createElement('li');
+      li.textContent = `${i === this.cur && this.active ? '▶ ' : ''}${i + 1}. ${this.playlist[i].name}`;
+      if(i === this.sel) li.classList.add('sel');
+      if(i === this.cur) li.classList.add('cur');
+      li.onclick = () => { this.sel = i; this.refreshList(); };
+      li.ondblclick = () => this.play(i);
+      this.listEl.append(li);
+      if(i === this.sel) li.scrollIntoView({block:'nearest'});
+    }
+  }
+  moveSel(step){
+    if(!this.view.length) return;
+    let pos = this.view.indexOf(this.sel);
+    pos = pos < 0 ? (step > 0 ? 0 : this.view.length - 1) : Math.max(0, Math.min(this.view.length - 1, pos + step));
+    this.sel = this.view[pos]; this.refreshList();
+  }
+  addFiles(files){
+    files = files.filter(isAudio);
+    if(!files.length) return;
+    const first = this.playlist.length;
+    files.forEach(f => this.playlist.push({name: f.name, url: URL.createObjectURL(f), blob: f}));
+    scheduleSave();
+    this.bag = null;
+    if(!this.active && this.cur === -1) this.play(first); else this.refreshList();
+  }
+  removeSelected(){
+    const i = this.sel;
+    if(i < 0 || i >= this.playlist.length) return;
+    const wasActive = this.active;
+    URL.revokeObjectURL(this.playlist[i].url);
+    this.playlist.splice(i, 1); this.bag = null; this.history = [];
+    if(i === this.cur){
+      this.audio.pause(); this.active = false; this.autoPaused = false; this.cur = -1;
+      if(this.playlist.length && wasActive) this.play(Math.min(i, this.playlist.length - 1));
+      else this.songEl.textContent = this.playlist.length ? '(niets aan het spelen)' : '';
+    } else if(i < this.cur) this.cur--;
+    this.sel = this.playlist.length ? Math.min(i, this.playlist.length - 1) : -1;
+    scheduleSave();
+    this.refreshList(); this.updateButtons();
+  }
+  move(d){
+    const i = this.sel; if(i < 0) return;
+    const pos = this.view.indexOf(i) + d;
+    if(pos < 0 || pos >= this.view.length) return;
+    const j = this.view[pos], pl = this.playlist;
+    [pl[i], pl[j]] = [pl[j], pl[i]]; this.bag = null; this.history = [];
+    if(this.cur === i) this.cur = j; else if(this.cur === j) this.cur = i;
+    this.sel = j; this.refreshList(); scheduleSave();
+  }
+  playSelected(){
+    let i = this.sel;
+    if(!this.view.includes(i)) i = this.view.length ? this.view[0] : -1;
+    if(i >= 0) this.play(i);
+  }
+
+  // volgende nummer
+  nextIndex(wrap = true){
+    const n = this.playlist.length;
+    if(!n) return null;
+    if(this.shuffle && n > 1){
+      if(this.bag === null || (!this.bag.length && wrap))
+        this.bag = [...Array(n).keys()].filter(k => k !== this.cur);
+      if(!this.bag.length) return null;
+      const k = Math.floor(Math.random() * this.bag.length);
+      return this.bag.splice(k, 1)[0];
+    }
+    const nx = this.cur + 1;
+    return nx >= n ? (wrap ? 0 : null) : nx;
+  }
+  prevSong(){
+    if(!this.playlist.length) return;
+    if(this.shuffle && this.history.length){ this.play(this.history.pop(), false); return; }
+    const base = this.cur >= 0 ? this.cur : 0;
+    this.play((base - 1 + this.playlist.length) % this.playlist.length);
+  }
+  nextSong(){ const n = this.nextIndex(true); if(n !== null) this.play(n); }
+  play(i, record = true){
+    if(i < 0 || i >= this.playlist.length) return;
+    this.initAudio();
+    if(record && this.cur >= 0 && this.cur !== i){ this.history.push(this.cur); this.history = this.history.slice(-50); }
+    if(this.bag && this.bag.includes(i)) this.bag.splice(this.bag.indexOf(i), 1);
+    this.cur = i; this.sel = i;
+    this.audio.src = this.playlist[i].url;
+    this.songEl.textContent = this.playlist[i].name;
+    this.autoPaused = false; this.active = true;
+    this.audio.play().catch(() => { this.active = false; this.updateButtons(); alert('Dit bestand kan niet worden afgespeeld: ' + this.playlist[i].name); });
+    this.refreshList(); this.updateButtons();
+  }
+  ended(){
+    if(this.stopAfter){ this.active = false; }
+    else {
+      const n = this.nextIndex(this.loop);
+      if(n === null) this.active = false; else { this.play(n); return; }
+    }
+    this.refreshList(); this.updateButtons();
+  }
+
+  // afspelen / pauzeren
+  get paused(){ return this.active && this.audio.paused; }
+  pause(){ this.audio.pause(); this.updateButtons(); }
+  resume(){ getCtx(); this.audio.play(); this.updateButtons(); }
+  togglePause(){
+    if(!this.active){
+      if(!this.playlist.length) return;
+      const start = this.sel >= 0 ? this.sel : (this.cur >= 0 ? this.cur : 0);
+      this.play(start); return;
+    }
+    this.autoPaused = false;
+    if(this.audio.paused) this.resume(); else this.pause();
+  }
+  updateButtons(){
+    const playing = this.active && !this.audio.paused;
+    this.ppBtn.innerHTML = playing ? ICONS.pause : ICONS.play;
+  }
+
+  // fades
+  cancelFade(){ if(this.fadeJob){ cancelAnimationFrame(this.fadeJob); this.fadeJob = null; } }
+  fadeTo(target, done){
+    this.cancelFade();
+    const start = this.level, t0 = performance.now();
+    const step = now => {
+      const f = Math.min(1, (now - t0) / FADE_MS);
+      this.setLevel(start + (target - start) * f);
+      if(f < 1) this.fadeJob = requestAnimationFrame(step);
+      else { this.fadeJob = null; if(done) done(); }
+    };
+    this.fadeJob = requestAnimationFrame(step);
+  }
+  toggleFade(){
+    getCtx();
+    if(!this.muted){
+      this.saved = this.level > 0 ? this.level : 50;
+      this.muted = true; this.fadeBtn.textContent = 'Fade in';
+      this.fadeTo(0, this.mode === 'pause' ? () => {
+        if(this.muted && this.active && !this.audio.paused){ this.pause(); this.autoPaused = true; }
+      } : null);
+    } else {
+      this.muted = false; this.fadeBtn.textContent = 'Fade out';
+      if(this.autoPaused){ this.autoPaused = false; this.resume(); }
+      this.fadeTo(this.saved);
+    }
+  }
+
+  // status en meter
+  tick(){
+    let text, cls = '';
+    if(!this.active){ text = '■  Gestopt'; }
+    else if(this.audio.paused){ text = this.autoPaused ? '❚❚  Gepauzeerd (uitgefade)' : '❚❚  Gepauzeerd'; cls = 'pause'; }
+    else { text = '▶  Speelt' + (this.level < 1 ? '  (volume op 0%)' : ''); cls = 'play'; }
+    if(this._st !== text){ this._st = text; this.statusEl.textContent = text; this.statusEl.className = 'status ' + cls; }
+
+    let target = 0;
+    if(this.active && !this.audio.paused){
+      if(this.audioReady){
+        this.an.getFloatTimeDomainData(this.buf);
+        let s = 0; for(const v of this.buf) s += v * v;
+        const rms = Math.sqrt(s / this.buf.length);
+        const db = 20 * Math.log10(Math.max(rms, 1e-5));
+        target = Math.max(0, Math.min(1, (db + FLOOR_DB) / FLOOR_DB));
+      } else target = this.level / 100;
+    }
+    this.meterVal = target > this.meterVal ? target : Math.max(target, this.meterVal - 0.06);
+    const lit = Math.round(this.meterVal * SEG);
+    if(lit !== this._lit){
+      this._lit = lit;
+      this.segs.forEach((s, i) => {
+        s.style.background = i < lit ? (i < SEG * .65 ? '#3ddc57' : i < SEG * .85 ? '#f2c230' : '#ee4040') : '';
+      });
+    }
+  }
+}
+
+function closeMenus(except){ document.querySelectorAll('.menu').forEach(m => { if(m !== except) m.hidden = true; }); }
+document.addEventListener('click', () => closeMenus());
+
+function relayout(){
+  tracks.forEach((t, i) => { t.number = i + 1; t.updateTitle(); grid.append(t.el); });
+  document.getElementById('addbtn').disabled = tracks.length >= MAX;
+  refreshSelects();
+}
+function addTrack(searchable){
+  if(tracks.length >= MAX) return;
+  tracks.push(new Track(searchable)); relayout(); scheduleSave();
+}
+
+const addbtn = document.getElementById('addbtn'), addmenu = document.getElementById('addmenu');
+addbtn.onclick = e => { e.stopPropagation(); closeMenus(addmenu); addmenu.hidden = !addmenu.hidden; };
+addmenu.querySelectorAll('button').forEach(b => b.onclick = () => { addmenu.hidden = true; addTrack(b.dataset.k === 'search'); });
+
+(function loop(){ tracks.forEach(t => t.tick()); requestAnimationFrame(loop); })();
+// ---- opslaan in de browser (IndexedDB) ----
+let restoring = false, saveTimer = null;
+function dbOpen(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('fademixer', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('state');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function scheduleSave(){ if(restoring) return; clearTimeout(saveTimer); saveTimer = setTimeout(saveState, 600); }
+async function saveState(){
+  try{
+    const db = await dbOpen();
+    db.transaction('state', 'readwrite').objectStore('state').put({tracks: tracks.map(t => t.serialize()), master: masterLevel,
+      crossfades: crossfades.map(x => [x.a.selectedIndex, x.b.selectedIndex])}, 'main');
+  }catch(e){}
+}
+async function loadState(){
+  try{
+    const db = await dbOpen();
+    return await new Promise(res => {
+      const r = db.transaction('state').objectStore('state').get('main');
+      r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+    });
+  }catch(e){ return null; }
+}
+
+// ---- hoofdvolume, alles fade out, crossfade ----
+function setMaster(v){
+  masterLevel = v;
+  document.getElementById('master').value = v;
+  document.getElementById('masterpct').textContent = Math.round(v) + '%';
+  if(master) master.gain.value = v / 100;
+}
+document.getElementById('master').addEventListener('input', e => { setMaster(+e.target.value); scheduleSave(); });
+
+const fadeAllBtn = document.getElementById('fadeall');
+fadeAllBtn.onclick = () => {
+  getCtx();
+  const anyUp = tracks.some(t => !t.muted);
+  tracks.forEach(t => { if(anyUp ? !t.muted : t.muted) t.toggleFade(); });
+  fadeAllBtn.textContent = anyUp ? 'Alles fade in' : 'Alles fade out';
+};
+
+const MAX_X = 6;
+const crossfades = [];      // elke crossfade: {el, a, b}
+const xrows = document.getElementById('xrows'), addx = document.getElementById('addx');
+
+function fillSelect(s, def){
+  const old = s.selectedIndex;
+  s.innerHTML = '';
+  tracks.forEach((t, i) => s.add(new Option(t.custom || 'Track ' + (i + 1), i)));
+  if(!tracks.length) return;
+  s.selectedIndex = old >= 0 && old < tracks.length ? old : def % tracks.length;
+}
+function refreshSelects(){
+  crossfades.forEach((x, n) => { fillSelect(x.a, n); fillSelect(x.b, n + 1); });
+}
+function addCrossfade(pair){
+  if(crossfades.length >= MAX_X) return;
+  const el = document.createElement('div');
+  el.className = 'xfade';
+  el.innerHTML = '<select aria-label="Crossfade van track"></select><button class="go">Crossfade →</button><select aria-label="Crossfade naar track"></select><button class="x" aria-label="Crossfade verwijderen">×</button>';
+  const [a, b] = el.querySelectorAll('select');
+  const x = {el, a, b};
+  crossfades.push(x);
+  xrows.append(el);
+  refreshSelects();
+  if(Array.isArray(pair)){
+    if(pair[0] >= 0 && pair[0] < tracks.length) a.selectedIndex = pair[0];
+    if(pair[1] >= 0 && pair[1] < tracks.length) b.selectedIndex = pair[1];
+  }
+  a.onchange = b.onchange = () => scheduleSave();
+  el.querySelector('.go').onclick = () => runCrossfade(x);
+  el.querySelector('.x').onclick = () => {
+    el.remove(); crossfades.splice(crossfades.indexOf(x), 1);
+    addx.disabled = false; refreshSelects(); scheduleSave();
+  };
+  addx.disabled = crossfades.length >= MAX_X;
+  scheduleSave();
+}
+function runCrossfade(x){
+  const a = tracks[x.a.selectedIndex], b = tracks[x.b.selectedIndex];
+  if(!a || !b || a === b){ alert('Kies twee verschillende tracks.'); return; }
+  getCtx();
+  if(!b.active && b.playlist.length){      // track B start stil en komt binnen
+    b.saved = b.level > 0 ? b.level : 50; b.muted = true; b.fadeBtn.textContent = 'Fade in'; b.setLevel(0);
+    b.togglePause();
+  }
+  if(!a.muted) a.toggleFade();
+  if(b.muted) b.toggleFade();
+  const t = x.a.selectedIndex; x.a.selectedIndex = x.b.selectedIndex; x.b.selectedIndex = t;   // nog een klik = terug
+  scheduleSave();
+}
+addx.onclick = () => addCrossfade();
+
+(async function init(){
+  restoring = true;
+  const saved = await loadState();
+  if(saved && saved.tracks && saved.tracks.length){
+    saved.tracks.slice(0, MAX).forEach(d => { const t = new Track(d.searchable); tracks.push(t); t.restore(d); });
+    if(typeof saved.master === 'number') setMaster(saved.master);
+    relayout();
+  } else addTrack(false);
+  if(saved && Array.isArray(saved.crossfades))
+    saved.crossfades.slice(0, MAX_X).forEach(p => { if(Array.isArray(p)) addCrossfade(p); });
+  else addCrossfade();
+  restoring = false;
+})();
+
+const infobtn = document.getElementById('infobtn');
+const infopanel = document.getElementById('infopanel');
+function setInfo(open){
+  infopanel.hidden = !open;
+  infobtn.setAttribute('aria-expanded', open);
+}
+infobtn.onclick = e => { e.stopPropagation(); setInfo(infopanel.hidden); };
+document.addEventListener('click', e => { if(!infopanel.contains(e.target)) setInfo(false); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape') setInfo(false); });
+</script>
+</body>
+</html>
